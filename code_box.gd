@@ -30,7 +30,6 @@ func _ready():
 	colorText.add_keyword_color("func", Color("#66D9EF"))
 	colorText.add_keyword_color("class", Color("#66D9EF"))
 	colorText.add_keyword_color("class_name", Color("#66D9EF"))
-	colorText.add_keyword_color("extends", Color("#66D9EF"))
 	colorText.add_keyword_color("enum", Color("#66D9EF"))
 	
 	colorText.add_keyword_color("true", Color("#AE81FF"))

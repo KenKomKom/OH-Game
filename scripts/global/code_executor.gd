@@ -1,8 +1,5 @@
 extends Node
 
-# ============================================================
-# CONFIGURATION AND VARIABLES
-# ============================================================
 var player_methods = ["move_up", "move_down", "move_left", "move_right"]
 var is_executing = false
 
@@ -12,9 +9,6 @@ var is_thread_done = false
 var thread_result = null
 const TIMEOUT_SECONDS = 2.0
 
-# ============================================================
-# MAIN EXECUTION FUNCTION
-# ============================================================
 func execute_code(code: String) -> Dictionary:
 	var result = {
 		"success": false,
@@ -41,9 +35,6 @@ func execute_code(code: String) -> Dictionary:
 		result.error = "invalid code"
 		return result
 	
-	# ============================================================
-	# THREAD TIMEOUT HANDLING
-	# ============================================================
 	var start_time = Time.get_ticks_msec()
 	var timeout_ms = TIMEOUT_SECONDS * 1000
 	
@@ -59,9 +50,6 @@ func execute_code(code: String) -> Dictionary:
 	thread.wait_to_finish()
 	thread = null
 	
-	# ============================================================
-	# RETRIEVE THREAD RESULT SAFELY
-	# ============================================================
 	mutex.lock()
 	var exec_result = thread_result
 	mutex.unlock()
@@ -83,17 +71,15 @@ func execute_code(code: String) -> Dictionary:
 	
 	return result
 
-# ============================================================
-# THREAD EXECUTION LOGIC
-# ============================================================
 func _thread_execute(code: String):
 	var has_func = code.contains("func ")
+	var annotated_code = _annotate_code_with_lines(code)
 	
 	var script = GDScript.new()
 	var wrapped_code = ""
 
 	if has_func:
-		var indented_code = indent_code(code, 1)
+		var indented_code = indent_code(annotated_code, 1)
 		wrapped_code = """
 extends Node
 
@@ -104,29 +90,29 @@ class PlayerProxy:
 	var iteration_count = 0
 	var max_iterations = 10000
 	
-	func move_up(steps: int = 1):
+	func move_up(steps: int = 1, _line: int = -1):
 		_check_iterations()
 		if not _validate_steps(steps, "move_up"):
 			return
-		movements.append({"method": "move_up", "steps": steps})
+		movements.append({"method": "move_up", "steps": steps, "line": _line})
 	
-	func move_down(steps: int = 1):
+	func move_down(steps: int = 1, _line: int = -1):
 		_check_iterations()
 		if not _validate_steps(steps, "move_down"):
 			return
-		movements.append({"method": "move_down", "steps": steps})
+		movements.append({"method": "move_down", "steps": steps, "line": _line})
 	
-	func move_left(steps: int = 1):
+	func move_left(steps: int = 1, _line: int = -1):
 		_check_iterations()
 		if not _validate_steps(steps, "move_left"):
 			return
-		movements.append({"method": "move_left", "steps": steps})
+		movements.append({"method": "move_left", "steps": steps, "line": _line})
 	
-	func move_right(steps: int = 1):
+	func move_right(steps: int = 1, _line: int = -1):
 		_check_iterations()
 		if not _validate_steps(steps, "move_right"):
 			return
-		movements.append({"method": "move_right", "steps": steps})
+		movements.append({"method": "move_right", "steps": steps, "line": _line})
 	
 	func _check_iterations():
 		iteration_count += 1
@@ -171,7 +157,7 @@ func execute():
 """ % indented_code
 	
 	else:
-		var indented_code = indent_code(code, 1)
+		var indented_code = indent_code(annotated_code, 1)
 		wrapped_code = """
 extends Node
 
@@ -182,29 +168,29 @@ class PlayerProxy:
 	var iteration_count = 0
 	var max_iterations = 10000
 	
-	func move_up(steps: int = 1):
+	func move_up(steps: int = 1, _line: int = -1):
 		_check_iterations()
 		if not _validate_steps(steps, "move_up"):
 			return
-		movements.append({"method": "move_up", "steps": steps})
+		movements.append({"method": "move_up", "steps": steps, "line": _line})
 	
-	func move_down(steps: int = 1):
+	func move_down(steps: int = 1, _line: int = -1):
 		_check_iterations()
 		if not _validate_steps(steps, "move_down"):
 			return
-		movements.append({"method": "move_down", "steps": steps})
+		movements.append({"method": "move_down", "steps": steps, "line": _line})
 	
-	func move_left(steps: int = 1):
+	func move_left(steps: int = 1, _line: int = -1):
 		_check_iterations()
 		if not _validate_steps(steps, "move_left"):
 			return
-		movements.append({"method": "move_left", "steps": steps})
+		movements.append({"method": "move_left", "steps": steps, "line": _line})
 	
-	func move_right(steps: int = 1):
+	func move_right(steps: int = 1, _line: int = -1):
 		_check_iterations()
 		if not _validate_steps(steps, "move_right"):
 			return
-		movements.append({"method": "move_right", "steps": steps})
+		movements.append({"method": "move_right", "steps": steps, "line": _line})
 	
 	func _check_iterations():
 		iteration_count += 1
@@ -267,9 +253,47 @@ func execute():
 	is_thread_done = true
 	mutex.unlock()
 
-# ============================================================
-# CODE INDENTATION HELPER
-# ============================================================
+func _annotate_code_with_lines(code: String) -> String:
+	var lines = code.split("\n")
+	var result = []
+	
+	for i in range(lines.size()):
+		var line = lines[i]
+		var stripped = line.strip_edges()
+		
+		if stripped.begins_with("#") or stripped == "":
+			result.append(line)
+			continue
+		
+		if stripped.contains("player.move_"):
+			var move_methods = ["player.move_up", "player.move_down", "player.move_left", "player.move_right"]
+			var found_method = false
+			
+			for method in move_methods:
+				if stripped.contains(method):
+					var modified_line = line
+					
+					if modified_line.contains("(") and modified_line.contains(")"):
+						var before_paren = modified_line.find("(")
+						var close_paren = modified_line.rfind(")")
+						var inside_parens = modified_line.substr(before_paren + 1, close_paren - before_paren - 1).strip_edges()
+						
+						if inside_parens == "":
+							modified_line = modified_line.substr(0, close_paren) + "1, " + str(i) + modified_line.substr(close_paren)
+						else:
+							modified_line = modified_line.substr(0, close_paren) + ", " + str(i) + modified_line.substr(close_paren)
+					
+					result.append(modified_line)
+					found_method = true
+					break
+			
+			if not found_method:
+				result.append(line)
+		else:
+			result.append(line)
+	
+	return "\n".join(result)
+
 func indent_code(code: String, tab_count: int = 1) -> String:
 	var lines = code.split("\n")
 	var indented_lines = []
@@ -286,9 +310,6 @@ func indent_code(code: String, tab_count: int = 1) -> String:
 	
 	return "\n".join(indented_lines)
 
-# ============================================================
-# SANDBOX SAFETY CHECKS
-# ============================================================
 func validate_code(code: String) -> Dictionary:
 	var validation = {
 		"valid": true,

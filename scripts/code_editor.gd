@@ -4,6 +4,7 @@ var player: CharacterBody2D
 var is_executing = false
 var should_abort = false
 var current_movement_index = 0
+var current_highlighted_line = -1
 
 const STUCK_TIMEOUT = 5.0
 
@@ -28,6 +29,7 @@ func _on_run_button_pressed() -> void:
 
 	hide_error()
 	reset()
+	clear_all_highlights()
 	
 	if run_button:
 		run_button.disabled = true
@@ -44,6 +46,7 @@ func _on_run_button_pressed() -> void:
 	await _execute_user_code(full_code)
 	
 	_enable_run_button()
+	clear_all_highlights()
 
 func _get_code_from_editor() -> String:
 	var full_code = ""
@@ -80,6 +83,24 @@ func _safe_execute(code: String) -> Dictionary:
 	await get_tree().process_frame
 	return result
 
+func highlight_line(line_number: int):
+	if code_box and line_number >= 0 and line_number < code_box.get_line_count():
+		if current_highlighted_line >= 0:
+			code_box.set_line_background_color(current_highlighted_line, Color.TRANSPARENT)
+		
+		current_highlighted_line = line_number
+		code_box.set_line_background_color(line_number, Color(1.0, 0.84, 0.0, 0.3))
+
+func clear_highlight(line_number: int):
+	if code_box and line_number >= 0 and line_number < code_box.get_line_count():
+		code_box.set_line_background_color(line_number, Color(0.2, 0.8, 0.2, 0.2))
+
+func clear_all_highlights():
+	if code_box:
+		for i in range(code_box.get_line_count()):
+			code_box.set_line_background_color(i, Color.TRANSPARENT)
+		current_highlighted_line = -1
+
 func execute_movements(movements: Array):
 	is_executing = true
 	should_abort = false
@@ -94,6 +115,7 @@ func execute_movements(movements: Array):
 		var movement = movements[i]
 		var method = movement.get("method", "")
 		var steps = movement.get("steps", 1)
+		var line_num = movement.get("line", -1)
 		
 		if not is_instance_valid(player):
 			should_abort = true
@@ -105,7 +127,10 @@ func execute_movements(movements: Array):
 			show_error("stuck")
 			break
 		
-		print("executing movement ", i + 1, "/", movements.size(), ": ", method, "(", steps, ")")
+		if line_num >= 0:
+			highlight_line(line_num)
+		
+		print("executing movement ", i + 1, "/", movements.size(), ": ", method, "(", steps, ") at line ", line_num)
 		
 		match method:
 			"move_up":
@@ -126,6 +151,9 @@ func execute_movements(movements: Array):
 			print("aborted")
 			show_error("stuck")
 			break
+		
+		if line_num >= 0:
+			clear_highlight(line_num)
 			
 		await get_tree().create_timer(0.1).timeout
 	
