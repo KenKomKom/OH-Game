@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="OH"
-run/main_scene="uid://3bjtrfkli16r"
+run/main_scene="uid://ed08uc6sr8rc"
 config/features=PackedStringArray("4.5", "Forward Plus")
 config/icon="res://icon.svg"
 

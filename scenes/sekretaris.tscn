@@ -1,4 +1,4 @@
-[gd_scene load_steps=4 format=3 uid="uid://b46n2x68mj6q6"]
+[gd_scene load_steps=4 format=3 uid="uid://r8rbgx67ul2t"]
 
 [ext_resource type="Script" uid="uid://c38gbwvfwyndw" path="res://scripts/sekre_npc.gd" id="1_fg635"]
 [ext_resource type="Texture2D" uid="uid://ckca0i1jek1tt" path="res://icon.svg" id="2_hnfei"]
@@ -16,5 +16,3 @@ texture = ExtResource("2_hnfei")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_hnfei")
-
-[node name="Camera2D" type="Camera2D" parent="."]

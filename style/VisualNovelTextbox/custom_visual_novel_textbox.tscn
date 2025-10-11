@@ -287,7 +287,7 @@ metadata/_edit_use_custom_anchors = true
 metadata/_edit_group_ = true
 
 [node name="Node2D" type="Node2D" parent="Anchor/AnimationParent/Sizer/Node2D/NameLabelHolder/NameLabelPanel"]
-position = Vector2(149, 40)
+position = Vector2(154, 34)
 
 [node name="DialogicNode_NameLabel" type="Label" parent="Anchor/AnimationParent/Sizer/Node2D/NameLabelHolder/NameLabelPanel/Node2D" node_paths=PackedStringArray("name_label_root")]
 unique_name_in_owner = true

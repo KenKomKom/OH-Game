@@ -157,6 +157,7 @@ func _play_idle_animation():
 			sprite.play("idle_down")
 
 func reset():
+	global_position = reset_pos
 	clear_marks()
 	is_stuck = false
 	is_moving = false
@@ -204,14 +205,15 @@ func check_overlapping_areas():
 	#if area.is_in_group("puddles"):
 		#_abort_movement()
 		#global_position = reset_pos
-func _abort_movement_forcefully() -> void:
-	movement_aborted = true
-	#reset()
+#func _abort_movement_forcefully() -> void:
+	#movement_aborted = true
+	##reset()
 	
-func interact():	
+func interact():
 	if raycast.is_colliding():
 		var collider = raycast.get_collider()
 		if collider is Interactable:
+			print("a")
 			collider.interact()
 			in_dialog = true
 			await Dialogic.timeline_ended

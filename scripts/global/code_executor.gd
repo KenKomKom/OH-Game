@@ -40,7 +40,7 @@ func execute_code(code: String, world_state: Dictionary = {}) -> Dictionary:
 	thread_result = null
 
 	thread = Thread.new()
-	var thread_error = thread.start(_thread_execute.bind(clean_code))
+	var thread_error = thread.start(_thread_execute.bind(clean_code, world_state))
 	
 	if thread_error != OK:
 		result.error = "invalid code"
@@ -147,7 +147,7 @@ class PlayerProxy:
 	
 	return reload_error == OK
 
-func _thread_execute(code: String):
+func _thread_execute(code: String, world_state: Dictionary):
 	var has_func = code.contains("func ")
 	var annotated_code = _annotate_code_with_lines(code)
 	
