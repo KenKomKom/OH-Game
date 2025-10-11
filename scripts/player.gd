@@ -16,6 +16,7 @@ var is_moving = false
 var target_pos = Vector2.ZERO
 var is_stuck = false
 var movement_aborted = false
+var is_aborting = false
 
 func _ready() -> void:
 	reset_pos = global_position
@@ -25,22 +26,22 @@ func _ready() -> void:
 	stuck_timer.timeout.connect(_on_stuck_timeout)
 
 func move_up(steps: int = 1):
-	if steps <= 0 or steps > 10 or is_stuck or movement_aborted:
+	if steps <= 0 or is_stuck or movement_aborted:
 		return
 	_execute_movement(Vector2(0, -1), steps, "move_up", DIRECTION.UP)
 
 func move_down(steps: int = 1):
-	if steps <= 0 or steps > 10 or is_stuck or movement_aborted:
+	if steps <= 0 or is_stuck or movement_aborted:
 		return
 	_execute_movement(Vector2(0, 1), steps, "move_down", DIRECTION.DOWN)
 
 func move_left(steps: int = 1):
-	if steps <= 0 or steps > 10 or is_stuck or movement_aborted:
+	if steps <= 0 or is_stuck or movement_aborted:
 		return
 	_execute_movement(Vector2(-1, 0), steps, "move_left", DIRECTION.LEFT)
 
 func move_right(steps: int = 1):
-	if steps <= 0 or steps > 10 or is_stuck or movement_aborted:
+	if steps <= 0 or is_stuck or movement_aborted:
 		return
 	_execute_movement(Vector2(1, 0), steps, "move_right", DIRECTION.RIGHT)
 
@@ -83,22 +84,53 @@ func _physics_process(delta: float) -> void:
 			var current_pos = global_position
 			await get_tree().process_frame
 			if is_moving and global_position.distance_to(current_pos) < 0.5:
-				print("collision detected")
+				print("Collision detected - aborting movement")
+				_abort_movement_forcefully()
 	else:
 		velocity = Vector2.ZERO
 
 func _on_stuck_timeout():
 	if is_moving:
-		print("aborted")
+		print("Movement timeout - aborting")
 		_abort_movement()
 
 func _abort_movement():
+	if is_aborting:
+		return
+	
+	is_aborting = true
 	is_moving = false
 	movement_aborted = true
 	is_stuck = true
 	velocity = Vector2.ZERO
 	stuck_timer.stop()
 	
+	_play_idle_animation()
+	
+	if code_editor and code_editor.has_method("abort_execution"):
+		code_editor.abort_execution()
+	
+	is_aborting = false
+
+func _abort_movement_forcefully():
+	if is_aborting:
+		return
+	
+	is_aborting = true
+	is_moving = false
+	movement_aborted = true
+	is_stuck = true
+	velocity = Vector2.ZERO
+	stuck_timer.stop()
+	
+	_play_idle_animation()
+	
+	if code_editor and code_editor.has_method("_on_player_collision"):
+		code_editor._on_player_collision()
+	
+	is_aborting = false
+
+func _play_idle_animation():
 	match direction:
 		DIRECTION.UP:
 			sprite.play("idle_up")
@@ -108,28 +140,17 @@ func _abort_movement():
 			sprite.play("idle_right")
 		DIRECTION.DOWN:
 			sprite.play("idle_down")
-	
-	if code_editor and code_editor.has_method("abort_execution"):
-		code_editor.abort_execution()
 
 func reset():
-	#global_position = reset_pos
 	clear_marks()
 	is_stuck = false
 	is_moving = false
 	movement_aborted = false
+	is_aborting = false
 	velocity = Vector2.ZERO
 	stuck_timer.stop()
 	
-	match direction:
-		DIRECTION.UP:
-			sprite.play("idle_up")
-		DIRECTION.LEFT:
-			sprite.play("idle_left")	
-		DIRECTION.RIGHT:
-			sprite.play("idle_right")
-		DIRECTION.DOWN:
-			sprite.play("idle_down")
+	_play_idle_animation()
 	
 func create_mark(target_pos):
 	var mark = mark_scene.instantiate()

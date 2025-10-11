@@ -1,8 +1,20 @@
 extends Node
 
+# ============================================================
+# CONFIGURATION AND VARIABLES
+# ============================================================
 var player_methods = ["move_up", "move_down", "move_left", "move_right"]
 var is_executing = false
 
+var thread: Thread = null
+var mutex: Mutex = Mutex.new()
+var is_thread_done = false
+var thread_result = null
+const TIMEOUT_SECONDS = 2.0
+
+# ============================================================
+# MAIN EXECUTION FUNCTION
+# ============================================================
 func execute_code(code: String) -> Dictionary:
 	var result = {
 		"success": false,
@@ -18,12 +30,68 @@ func execute_code(code: String) -> Dictionary:
 	if not safety_check.valid:
 		result.error = safety_check.error
 		return result
+		
+	is_thread_done = false
+	thread_result = null
+
+	thread = Thread.new()
+	var thread_error = thread.start(_thread_execute.bind(code))
 	
+	if thread_error != OK:
+		result.error = "invalid code"
+		return result
+	
+	# ============================================================
+	# THREAD TIMEOUT HANDLING
+	# ============================================================
+	var start_time = Time.get_ticks_msec()
+	var timeout_ms = TIMEOUT_SECONDS * 1000
+	
+	while not is_thread_done:
+		await get_tree().process_frame
+		
+		var elapsed = Time.get_ticks_msec() - start_time
+		if elapsed > timeout_ms:
+			thread = null
+			result.error = "invalid code"
+			return result
+
+	thread.wait_to_finish()
+	thread = null
+	
+	# ============================================================
+	# RETRIEVE THREAD RESULT SAFELY
+	# ============================================================
+	mutex.lock()
+	var exec_result = thread_result
+	mutex.unlock()
+	
+	if exec_result == null:
+		result.error = "invalid code"
+		return result
+	
+	if exec_result.has("has_error") and exec_result.has_error:
+		result.success = false
+		result.error = exec_result.get("error", "invalid code")
+	else:
+		result.success = true
+		result.movements = exec_result.movements
+
+		if result.movements.size() > 1000:
+			result.success = false
+			result.error = "too many movements"
+	
+	return result
+
+# ============================================================
+# THREAD EXECUTION LOGIC
+# ============================================================
+func _thread_execute(code: String):
 	var has_func = code.contains("func ")
 	
 	var script = GDScript.new()
 	var wrapped_code = ""
-	
+
 	if has_func:
 		var indented_code = indent_code(code, 1)
 		wrapped_code = """
@@ -33,26 +101,38 @@ class PlayerProxy:
 	var movements = []
 	var has_error = false
 	var error_message = ""
+	var iteration_count = 0
+	var max_iterations = 10000
 	
 	func move_up(steps: int = 1):
+		_check_iterations()
 		if not _validate_steps(steps, "move_up"):
 			return
 		movements.append({"method": "move_up", "steps": steps})
 	
 	func move_down(steps: int = 1):
+		_check_iterations()
 		if not _validate_steps(steps, "move_down"):
 			return
 		movements.append({"method": "move_down", "steps": steps})
 	
 	func move_left(steps: int = 1):
+		_check_iterations()
 		if not _validate_steps(steps, "move_left"):
 			return
 		movements.append({"method": "move_left", "steps": steps})
 	
 	func move_right(steps: int = 1):
+		_check_iterations()
 		if not _validate_steps(steps, "move_right"):
 			return
 		movements.append({"method": "move_right", "steps": steps})
+	
+	func _check_iterations():
+		iteration_count += 1
+		if iteration_count > max_iterations:
+			has_error = true
+			error_message = "invalid code"
 	
 	func _validate_steps(steps: int, method_name: String) -> bool:
 		if typeof(steps) != TYPE_INT:
@@ -78,16 +158,10 @@ func execute():
 	var user_code = UserCode.new(player_proxy)
 	var result_data = {"movements": [], "error": "", "has_error": false}
 	
-	var iteration_count = 0
-	var max_iterations = 100000
-	
 	if user_code.has_method("main"):
 		user_code.main()
 	
-	if iteration_count > max_iterations:
-		result_data.has_error = true
-		result_data.error = "invalid code"
-	elif player_proxy.has_error:
+	if player_proxy.has_error:
 		result_data.has_error = true
 		result_data.error = player_proxy.error_message
 	else:
@@ -95,8 +169,8 @@ func execute():
 	
 	return result_data
 """ % indented_code
+	
 	else:
-		# ini semisal kl ga pake fungsi (func)
 		var indented_code = indent_code(code, 1)
 		wrapped_code = """
 extends Node
@@ -105,26 +179,38 @@ class PlayerProxy:
 	var movements = []
 	var has_error = false
 	var error_message = ""
+	var iteration_count = 0
+	var max_iterations = 10000
 	
 	func move_up(steps: int = 1):
+		_check_iterations()
 		if not _validate_steps(steps, "move_up"):
 			return
 		movements.append({"method": "move_up", "steps": steps})
 	
 	func move_down(steps: int = 1):
+		_check_iterations()
 		if not _validate_steps(steps, "move_down"):
 			return
 		movements.append({"method": "move_down", "steps": steps})
 	
 	func move_left(steps: int = 1):
+		_check_iterations()
 		if not _validate_steps(steps, "move_left"):
 			return
 		movements.append({"method": "move_left", "steps": steps})
 	
 	func move_right(steps: int = 1):
+		_check_iterations()
 		if not _validate_steps(steps, "move_right"):
 			return
 		movements.append({"method": "move_right", "steps": steps})
+	
+	func _check_iterations():
+		iteration_count += 1
+		if iteration_count > max_iterations:
+			has_error = true
+			error_message = "invalid code"
 	
 	func _validate_steps(steps: int, method_name: String) -> bool:
 		if typeof(steps) != TYPE_INT:
@@ -141,15 +227,9 @@ func execute():
 	var player = PlayerProxy.new()
 	var result_data = {"movements": [], "error": "", "has_error": false}
 	
-	var iteration_count = 0
-	var max_iterations = 100000
-	
 %s
 	
-	if iteration_count > max_iterations:
-		result_data.has_error = true
-		result_data.error = "invalid code"
-	elif player.has_error:
+	if player.has_error:
 		result_data.has_error = true
 		result_data.error = player.error_message
 	else:
@@ -159,47 +239,37 @@ func execute():
 """ % indented_code
 	
 	script.source_code = wrapped_code
-	
-	is_executing = true
 	var reload_error = script.reload()
 	
 	if reload_error != OK:
-		is_executing = false
-		result.error = "invalid code"
-		return result
+		mutex.lock()
+		thread_result = {"has_error": true, "error": "invalid code"}
+		is_thread_done = true
+		mutex.unlock()
+		return
 	
 	var instance = Node.new()
 	instance.set_script(script)
-	add_child(instance)
 	
 	if not instance.has_method("execute"):
-		instance.queue_free()
-		is_executing = false
-		result.error = "invalid code"
-		return result
-	
-	var exec_result = instance.call("execute")
-	
-	instance.queue_free()
-	is_executing = false
-	
-	if exec_result == null:
-		result.error = "invalid code"
-		return result
-	
-	if exec_result.has("has_error") and exec_result.has_error:
-		result.success = false
-		result.error = exec_result.get("error", "invalid code")
-	else:
-		result.success = true
-		result.movements = exec_result.movements
-		
-		if result.movements.size() > 1000:
-			result.success = false
-			result.error = "too many movements"
-	
-	return result
+		instance.free()
+		mutex.lock()
+		thread_result = {"has_error": true, "error": "invalid code"}
+		is_thread_done = true
+		mutex.unlock()
+		return
 
+	var exec_result = instance.call("execute")
+	instance.free()
+	
+	mutex.lock()
+	thread_result = exec_result
+	is_thread_done = true
+	mutex.unlock()
+
+# ============================================================
+# CODE INDENTATION HELPER
+# ============================================================
 func indent_code(code: String, tab_count: int = 1) -> String:
 	var lines = code.split("\n")
 	var indented_lines = []
@@ -216,6 +286,9 @@ func indent_code(code: String, tab_count: int = 1) -> String:
 	
 	return "\n".join(indented_lines)
 
+# ============================================================
+# SANDBOX SAFETY CHECKS
+# ============================================================
 func validate_code(code: String) -> Dictionary:
 	var validation = {
 		"valid": true,
@@ -260,17 +333,10 @@ func validate_code(code: String) -> Dictionary:
 		"PlayerProxy"
 	]
 	
-	#var code_lower = code.to_lower()
-	
 	for pattern in sus_patterns:
 		if code.contains(pattern):
 			validation.valid = false
 			validation.error = "Invalid code"
 			return validation
-	
-	#if code_lower.contains("while true") and not (code_lower.contains("break") or code_lower.contains("return")):
-		#validation.valid = false
-		#validation.error = "Invalid code"
-		#return validation
 	
 	return validation
