@@ -4,7 +4,7 @@
 [ext_resource type="Script" uid="uid://bk6mdvwax0w12" path="res://code_box.gd" id="2_i4sis"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_i4sis"]
-size = Vector2(305, 515)
+size = Vector2(305, 397)
 
 [node name="CodeEditor" type="Node2D"]
 script = ExtResource("1_q0psu")
@@ -13,7 +13,7 @@ script = ExtResource("1_q0psu")
 offset_left = -156.0
 offset_top = -260.0
 offset_right = 148.0
-offset_bottom = 253.0
+offset_bottom = 138.0
 theme_override_colors/executing_line_color = Color(1, 1, 0, 1)
 gutters_draw_executing_lines = true
 gutters_draw_line_numbers = true
@@ -43,8 +43,14 @@ collision_layer = 128
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
-position = Vector2(-1.5, -3.5)
+position = Vector2(-1.5, -62.5)
 shape = SubResource("RectangleShape2D_i4sis")
+
+[node name="DebugLabel" type="Label" parent="."]
+offset_left = -154.0
+offset_top = 146.0
+offset_right = 151.0
+offset_bottom = 262.0
 
 [connection signal="pressed" from="RunButton" to="." method="_on_run_button_pressed"]
 [connection signal="pressed" from="ClearButton" to="." method="_on_clear_button_pressed"]

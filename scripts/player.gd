@@ -19,6 +19,7 @@ var is_moving = false
 var target_pos = Vector2.ZERO
 var is_stuck = false
 var movement_aborted = false
+var is_aborting = false
 var in_dialog := false
 
 func _ready() -> void:
@@ -98,22 +99,53 @@ func _physics_process(delta: float) -> void:
 			var current_pos = global_position
 			await get_tree().process_frame
 			if is_moving and global_position.distance_to(current_pos) < 0.5:
-				print("collision detected")
+				print("Collision detected - aborting movement")
+				_abort_movement_forcefully()
 	else:
 		velocity = Vector2.ZERO
 
 func _on_stuck_timeout():
 	if is_moving:
-		print("aborted")
+		print("Movement timeout - aborting")
 		_abort_movement()
 
 func _abort_movement():
+	if is_aborting:
+		return
+	
+	is_aborting = true
 	is_moving = false
 	movement_aborted = true
 	is_stuck = true
 	velocity = Vector2.ZERO
 	stuck_timer.stop()
 	
+	_play_idle_animation()
+	
+	if code_editor and code_editor.has_method("abort_execution"):
+		code_editor.abort_execution()
+	
+	is_aborting = false
+
+func _abort_movement_forcefully():
+	if is_aborting:
+		return
+	
+	is_aborting = true
+	is_moving = false
+	movement_aborted = true
+	is_stuck = true
+	velocity = Vector2.ZERO
+	stuck_timer.stop()
+	
+	_play_idle_animation()
+	
+	if code_editor and code_editor.has_method("_on_player_collision"):
+		code_editor._on_player_collision()
+	
+	is_aborting = false
+
+func _play_idle_animation():
 	match direction:
 		DIRECTION.UP:
 			sprite.play("idle_up")
@@ -123,28 +155,17 @@ func _abort_movement():
 			sprite.play("idle_right")
 		DIRECTION.DOWN:
 			sprite.play("idle_down")
-	
-	if code_editor and code_editor.has_method("abort_execution"):
-		code_editor.abort_execution()
 
 func reset():
-	global_position = reset_pos
 	clear_marks()
 	is_stuck = false
 	is_moving = false
 	movement_aborted = false
+	is_aborting = false
 	velocity = Vector2.ZERO
 	stuck_timer.stop()
 	
-	match direction:
-		DIRECTION.UP:
-			sprite.play("idle_up")
-		DIRECTION.LEFT:
-			sprite.play("idle_left")	
-		DIRECTION.RIGHT:
-			sprite.play("idle_right")
-		DIRECTION.DOWN:
-			sprite.play("idle_down")
+	_play_idle_animation()
 	
 func create_mark(target_pos):
 	var mark = mark_scene.instantiate()

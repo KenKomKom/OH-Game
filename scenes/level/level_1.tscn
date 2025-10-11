@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 [gd_scene load_steps=6 format=3 uid="uid://3bjtrfkli16r"]
 
 [ext_resource type="PackedScene" uid="uid://k00yxy533m0m" path="res://scenes/code_editor.tscn" id="1_cfjva"]
@@ -5,6 +6,16 @@
 [ext_resource type="PackedScene" path="res://scenes/code_block.tscn" id="3_ybxn4"]
 [ext_resource type="PackedScene" uid="uid://dbsitedli321l" path="res://scenes/puddle.tscn" id="4_xbhhu"]
 [ext_resource type="PackedScene" uid="uid://b46n2x68mj6q6" path="res://scenes/sekretaris.tscn" id="5_u8rbc"]
+=======
+[gd_scene load_steps=5 format=3 uid="uid://3bjtrfkli16r"]
+
+[ext_resource type="PackedScene" uid="uid://k00yxy533m0m" path="res://scenes/code_editor.tscn" id="1_cfjva"]
+[ext_resource type="PackedScene" uid="uid://bywnjkjonysu8" path="res://scenes/player.tscn" id="2_2lb6k"]
+[ext_resource type="Texture2D" uid="uid://ckca0i1jek1tt" path="res://icon.svg" id="3_ybxn4"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_xbhhu"]
+size = Vector2(122, 121)
+>>>>>>> staging
 
 [node name="Level_1" type="Node2D"]
 
@@ -22,6 +33,7 @@ position = Vector2(737, 0)
 
 [node name="Marks" type="Node2D" parent="."]
 
+<<<<<<< HEAD
 [node name="CodeBlocks" type="Node2D" parent="."]
 
 [node name="CodeBlock" parent="CodeBlocks" instance=ExtResource("3_ybxn4")]
@@ -54,3 +66,14 @@ code_text = "player.interact()"
 
 [node name="Sekretaris" parent="CodeBlocks" instance=ExtResource("5_u8rbc")]
 position = Vector2(200, -24)
+=======
+[node name="Icon" type="Sprite2D" parent="."]
+position = Vector2(-3, -215)
+texture = ExtResource("3_ybxn4")
+
+[node name="StaticBody2D" type="StaticBody2D" parent="Icon"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Icon/StaticBody2D"]
+position = Vector2(0, 0.5)
+shape = SubResource("RectangleShape2D_xbhhu")
+>>>>>>> staging
