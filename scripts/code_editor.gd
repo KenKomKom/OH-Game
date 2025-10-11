@@ -121,3 +121,16 @@ func reset():
 	command_queue.clear()
 	command_lines.clear()
 	current_execution_result.clear()
+
+func write_code(code_text: String):
+	if code_box.text !=  "":
+		code_box.text += "\n"
+	code_box.text += code_text
+	code_box.selecting_enabled = true
+	move_caret_to_end()
+	
+func move_caret_to_end():
+	var texts = code_box.text.split("\n")
+	code_box.set_caret_line(texts.size())
+	var last_line = texts[texts.size() - 1]
+	code_box.set_caret_column(last_line.length())
