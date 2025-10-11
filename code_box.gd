@@ -49,7 +49,10 @@ func _ready():
 	colorText.add_color_region("#", "", Color(0.5, 0.5, 0.5))
 
 func _process(delta):
-	pass
+	if GlobalVar.is_grabbing:
+		selecting_enabled = false
+	else:
+		selecting_enabled = true
 
 func code_request_code_completion():
 	var line = get_caret_line()

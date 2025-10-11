@@ -26,22 +26,22 @@ func _ready() -> void:
 	stuck_timer.timeout.connect(_on_stuck_timeout)
 
 func move_up(steps: int = 1):
-	if steps <= 0 or is_stuck or movement_aborted:
+	if steps <= 0 or steps > 10 or is_stuck or movement_aborted:
 		return
 	_execute_movement(Vector2(0, -1), steps, "move_up", DIRECTION.UP)
 
 func move_down(steps: int = 1):
-	if steps <= 0 or is_stuck or movement_aborted:
+	if steps <= 0 or steps > 10 or is_stuck or movement_aborted:
 		return
 	_execute_movement(Vector2(0, 1), steps, "move_down", DIRECTION.DOWN)
 
 func move_left(steps: int = 1):
-	if steps <= 0 or is_stuck or movement_aborted:
+	if steps <= 0 or steps > 10 or is_stuck or movement_aborted:
 		return
 	_execute_movement(Vector2(-1, 0), steps, "move_left", DIRECTION.LEFT)
 
 func move_right(steps: int = 1):
-	if steps <= 0 or is_stuck or movement_aborted:
+	if steps <= 0 or steps > 10 or is_stuck or movement_aborted:
 		return
 	_execute_movement(Vector2(1, 0), steps, "move_right", DIRECTION.RIGHT)
 

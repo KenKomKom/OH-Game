@@ -201,3 +201,16 @@ func show_success():
 		debug_label.visible = true
 		var tween = create_tween()
 		tween.tween_property(debug_label, "modulate:a", 1.0, 0.2).from(0.0)
+
+func write_code(code_text: String):
+	if code_box.text !=  "":
+		code_box.text += "\n"
+	code_box.text += code_text
+	code_box.selecting_enabled = true
+	move_caret_to_end()
+	
+func move_caret_to_end():
+	var texts = code_box.text.split("\n")
+	code_box.set_caret_line(texts.size())
+	var last_line = texts[texts.size() - 1]
+	code_box.set_caret_column(last_line.length())
