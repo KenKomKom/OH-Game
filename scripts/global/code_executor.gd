@@ -13,14 +13,25 @@ func execute_code(code: String) -> Dictionary:
 	var result = {
 		"success": false,
 		"movements": [],
-		"error": ""
+		"error": "",
+		"truncated": false,
+		"valid_code": code
 	}
 	
 	if is_executing:
 		result.error = "invalid code"
 		return result
 	
-	var safety_check = validate_code(code)
+	var truncate_result = scan_and_truncate_code(code)
+	var clean_code = truncate_result.code
+	result.truncated = truncate_result.truncated
+	result.valid_code = clean_code
+	
+	if clean_code.strip_edges() == "":
+		result.error = "invalid code"
+		return result
+	
+	var safety_check = validate_code(clean_code)
 	if not safety_check.valid:
 		result.error = safety_check.error
 		return result
@@ -29,7 +40,7 @@ func execute_code(code: String) -> Dictionary:
 	thread_result = null
 
 	thread = Thread.new()
-	var thread_error = thread.start(_thread_execute.bind(code))
+	var thread_error = thread.start(_thread_execute.bind(clean_code))
 	
 	if thread_error != OK:
 		result.error = "invalid code"
@@ -70,6 +81,71 @@ func execute_code(code: String) -> Dictionary:
 			result.error = "too many movements"
 	
 	return result
+
+func scan_and_truncate_code(code: String) -> Dictionary:
+	var result = {
+		"code": code,
+		"truncated": false,
+		"error_line": -1
+	}
+	
+	var lines = code.split("\n")
+	
+	if is_code_valid(code):
+		return result
+	
+	print("Full code has syntax error, finding error line...")
+	
+	for i in range(lines.size(), 0, -1):
+		var test_lines = []
+		for j in range(i):
+			test_lines.append(lines[j])
+		
+		var test_code = "\n".join(test_lines)
+		
+		if test_code.strip_edges() == "":
+			continue
+		
+		if is_code_valid(test_code):
+			result.code = test_code
+			result.truncated = true
+			result.error_line = i
+			print("Syntax error detected at line ", i, ", executing lines 0-", i-1)
+			return result
+			
+	result.code = ""
+	result.truncated = true
+	result.error_line = 0
+	
+	return result
+
+func is_code_valid(code: String) -> bool:
+	if code.strip_edges() == "":
+		return false
+
+	var wrapped_test = """
+extends Node
+
+func test_syntax():
+	var player = PlayerProxy.new()
+%s
+
+class PlayerProxy:
+	func move_up(steps: int = 1):
+		pass
+	func move_down(steps: int = 1):
+		pass
+	func move_left(steps: int = 1):
+		pass
+	func move_right(steps: int = 1):
+		pass
+""" % indent_code(code, 1)
+	
+	var script = GDScript.new()
+	script.source_code = wrapped_test
+	var reload_error = script.reload()
+	
+	return reload_error == OK
 
 func _thread_execute(code: String):
 	var has_func = code.contains("func ")
