@@ -10,6 +10,7 @@ const STUCK_TIMEOUT = 5.0
 @onready var code_box: CodeEdit = $CodeBox
 #@onready var error_label: Label = $ErrorLabel
 @onready var run_button: Button = $RunButton
+@onready var clear_button: Button = $ClearButton
 
 func _ready() -> void:
 	player = get_parent().find_child("Player")
@@ -20,7 +21,8 @@ func _ready() -> void:
 	
 	if run_button:
 		run_button.disabled = false
-
+	if clear_button:
+		clear_button.disabled = false
 func _on_run_button_pressed() -> void:
 	if is_executing:
 		show_error("still executing previous code")
@@ -31,7 +33,8 @@ func _on_run_button_pressed() -> void:
 	
 	if run_button:
 		run_button.disabled = true
-	
+	if clear_button:
+		clear_button.disabled = true
 	var full_code = _get_code_from_editor()
 	
 	var validation = CodeExecutor.validate_code(full_code)
@@ -74,7 +77,11 @@ func _execute_user_code(code: String):
 	await execute_movements(result.movements)
 
 func _safe_execute(code: String) -> Dictionary:
-	var result = CodeExecutor.execute_code(code)
+	var current_world_state = {
+		"is_puddle_ahead": player.is_puddle_ahead()
+	}
+	
+	var result = CodeExecutor.execute_code(code, current_world_state)
 	await get_tree().process_frame
 	return result
 
@@ -111,11 +118,18 @@ func execute_movements(movements: Array):
 				player.move_left(steps)
 			"move_right":
 				player.move_right(steps)
+			"interact":
+				player.interact()
 			_:
 				continue
 		
 		await wait_for_movement_complete()
 		
+		if is_instance_valid(player) and is_instance_valid(player.area_2d):
+			var area = player.area_2d
+			var temp = []
+			if (area.get_overlapping_areas().size() > 0):
+				player.check_overlapping_areas()
 		if should_abort or (is_instance_valid(player) and player.is_movement_aborted()):
 			should_abort = true
 			print("aborted")
@@ -130,6 +144,8 @@ func wait_for_movement_complete():
 	var max_wait = STUCK_TIMEOUT + 2.0
 	var elapsed = 0.0
 	var check_interval = 0.1
+	if is_instance_valid(player) and player.in_dialog:
+		await Dialogic.timeline_ended
 	
 	while (is_instance_valid(player) and 
 		   player.is_moving and 
@@ -179,7 +195,8 @@ func show_error(error_message: String):
 func _enable_run_button():
 	if run_button:
 		run_button.disabled = false
-
+	if clear_button:
+		clear_button.disabled = false
 
 func write_code(code_text: String):
 	if code_box.text !=  "":
@@ -193,3 +210,7 @@ func move_caret_to_end():
 	code_box.set_caret_line(texts.size())
 	var last_line = texts[texts.size() - 1]
 	code_box.set_caret_column(last_line.length())
+
+
+func _on_clear_button_pressed() -> void:
+	code_box.text = ""

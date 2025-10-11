@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3 uid="uid://dbsitedli321l"]
+
+[ext_resource type="Texture2D" uid="uid://cu2y4k5pjud3x" path="res://assets/tempassets/puddle1.png" id="1_sj7di"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ksxtr"]
+size = Vector2(42, 42)
+
+[node name="Puddle" type="Area2D" groups=["puddles"]]
+
+[node name="PuddleSprite" type="Sprite2D" parent="."]
+scale = Vector2(0.75, 0.75)
+texture = ExtResource("1_sj7di")
+offset = Vector2(0, -10)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_ksxtr")

@@ -3,7 +3,7 @@ extends Node
 var player_methods = ["move_up", "move_down", "move_left", "move_right"]
 var is_executing = false
 
-func execute_code(code: String) -> Dictionary:
+func execute_code(code: String, world_state: Dictionary = {}) -> Dictionary:
 	var result = {
 		"success": false,
 		"movements": [],
@@ -33,6 +33,7 @@ class PlayerProxy:
 	var movements = []
 	var has_error = false
 	var error_message = ""
+	var world_state = {}
 	
 	func move_up(steps: int = 1):
 		if not _validate_steps(steps, "move_up"):
@@ -53,7 +54,10 @@ class PlayerProxy:
 		if not _validate_steps(steps, "move_right"):
 			return
 		movements.append({"method": "move_right", "steps": steps})
-	
+		
+	func interact():
+		movements.append({"method": "interact"})
+		
 	func _validate_steps(steps: int, method_name: String) -> bool:
 		if typeof(steps) != TYPE_INT:
 			has_error = true
@@ -64,6 +68,8 @@ class PlayerProxy:
 			error_message = "Invalid code"
 			return false
 		return true
+	func is_puddle_ahead() -> bool:
+		return world_state.get("is_puddle_ahead", false)
 
 class UserCode:
 	var player
@@ -75,6 +81,7 @@ class UserCode:
 
 func execute():
 	var player_proxy = PlayerProxy.new()
+	player_proxy.world_state = %s 
 	var user_code = UserCode.new(player_proxy)
 	var result_data = {"movements": [], "error": "", "has_error": false}
 	
@@ -94,7 +101,8 @@ func execute():
 		result_data.movements = player_proxy.movements
 	
 	return result_data
-""" % indented_code
+""" 
+		wrapped_code = wrapped_code % [indented_code, str(world_state)]
 	else:
 		# ini semisal kl ga pake fungsi (func)
 		var indented_code = indent_code(code, 1)
@@ -105,7 +113,8 @@ class PlayerProxy:
 	var movements = []
 	var has_error = false
 	var error_message = ""
-	
+	var world_state = {}
+
 	func move_up(steps: int = 1):
 		if not _validate_steps(steps, "move_up"):
 			return
@@ -125,7 +134,10 @@ class PlayerProxy:
 		if not _validate_steps(steps, "move_right"):
 			return
 		movements.append({"method": "move_right", "steps": steps})
-	
+		
+	func interact():
+		movements.append({"method": "interact"})
+		
 	func _validate_steps(steps: int, method_name: String) -> bool:
 		if typeof(steps) != TYPE_INT:
 			has_error = true
@@ -136,9 +148,13 @@ class PlayerProxy:
 			error_message = "Invalid code"
 			return false
 		return true
+		
+	func is_puddle_ahead() -> bool:
+		return world_state.get("is_puddle_ahead", false)
 
 func execute():
 	var player = PlayerProxy.new()
+	player.world_state = %s
 	var result_data = {"movements": [], "error": "", "has_error": false}
 	
 	var iteration_count = 0
@@ -156,7 +172,8 @@ func execute():
 		result_data.movements = player.movements
 	
 	return result_data
-""" % indented_code
+""" 
+		wrapped_code = wrapped_code % [str(world_state), indented_code]
 	
 	script.source_code = wrapped_code
 	

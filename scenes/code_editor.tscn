@@ -21,11 +21,20 @@ auto_brace_completion_enabled = true
 script = ExtResource("2_i4sis")
 
 [node name="RunButton" type="Button" parent="."]
-offset_left = -68.0
+offset_left = -153.0
 offset_top = 275.0
-offset_right = 79.0
+offset_right = -6.0
 offset_bottom = 326.0
+focus_mode = 0
 text = "RUN"
+
+[node name="ClearButton" type="Button" parent="."]
+offset_left = 9.0
+offset_top = 275.0
+offset_right = 156.0
+offset_bottom = 326.0
+focus_mode = 0
+text = "CLEAR"
 
 [node name="Timer" type="Timer" parent="."]
 
@@ -38,3 +47,4 @@ position = Vector2(-1.5, -3.5)
 shape = SubResource("RectangleShape2D_i4sis")
 
 [connection signal="pressed" from="RunButton" to="." method="_on_run_button_pressed"]
+[connection signal="pressed" from="ClearButton" to="." method="_on_clear_button_pressed"]
