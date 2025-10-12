@@ -1,19 +1,21 @@
-[gd_scene load_steps=4 format=3 uid="uid://k00yxy533m0m"]
+[gd_scene load_steps=5 format=3 uid="uid://k00yxy533m0m"]
 
 [ext_resource type="Script" uid="uid://dwptov480eb1o" path="res://scripts/code_editor.gd" id="1_q0psu"]
 [ext_resource type="Script" uid="uid://bk6mdvwax0w12" path="res://code_box.gd" id="2_i4sis"]
+[ext_resource type="PackedScene" uid="uid://d25m5q0qgtma0" path="res://scenes/debug_display.tscn" id="3_xqpb2"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_i4sis"]
-size = Vector2(305, 397)
+size = Vector2(486, 658)
 
 [node name="CodeEditor" type="Node2D"]
 script = ExtResource("1_q0psu")
 
 [node name="CodeBox" type="CodeEdit" parent="."]
-offset_left = -156.0
-offset_top = -260.0
-offset_right = 148.0
+offset_left = -242.0
+offset_top = -525.0
+offset_right = 245.0
 offset_bottom = 138.0
+theme_override_font_sizes/font_size = 24
 theme_override_colors/executing_line_color = Color(1, 1, 0, 1)
 gutters_draw_executing_lines = true
 gutters_draw_line_numbers = true
@@ -21,11 +23,18 @@ auto_brace_completion_enabled = true
 script = ExtResource("2_i4sis")
 
 [node name="RunButton" type="Button" parent="."]
-offset_left = -68.0
-offset_top = 275.0
-offset_right = 79.0
-offset_bottom = 326.0
+offset_left = -186.0
+offset_top = 408.0
+offset_right = -39.0
+offset_bottom = 459.0
 text = "RUN"
+
+[node name="AbortButton" type="Button" parent="."]
+offset_left = 45.0
+offset_top = 408.0
+offset_right = 192.0
+offset_bottom = 459.0
+text = "ABORT"
 
 [node name="Timer" type="Timer" parent="."]
 
@@ -34,13 +43,13 @@ collision_layer = 128
 collision_mask = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
-position = Vector2(-1.5, -62.5)
+position = Vector2(2, -193)
 shape = SubResource("RectangleShape2D_i4sis")
 
-[node name="DebugLabel" type="Label" parent="."]
-offset_left = -154.0
-offset_top = 146.0
-offset_right = 151.0
-offset_bottom = 262.0
+[node name="DebugDisplay" parent="." instance=ExtResource("3_xqpb2")]
+offset_left = -240.0
+offset_right = 246.0
+offset_bottom = 381.0
 
 [connection signal="pressed" from="RunButton" to="." method="_on_run_button_pressed"]
+[connection signal="pressed" from="AbortButton" to="." method="_on_abort_button_pressed"]

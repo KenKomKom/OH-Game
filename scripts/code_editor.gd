@@ -5,41 +5,52 @@ var is_executing = false
 var should_abort = false
 var current_movement_index = 0
 var current_highlighted_line = -1
-
-const STUCK_TIMEOUT = 5.0
+var line_mapping = []
 
 @onready var code_box: CodeEdit = $CodeBox
-@onready var debug_label: Label = $DebugLabel
+@onready var debug_display: Panel = $DebugDisplay
 @onready var run_button: Button = $RunButton
+@onready var abort_button: Button = $AbortButton
 
 func _ready() -> void:
 	player = get_parent().find_child("Player")
 	print("player: ", player != null)
 	
-	if debug_label:
-		debug_label.visible = false
-	
 	if run_button:
 		run_button.disabled = false
+	
+	if abort_button:
+		abort_button.disabled = true
+	
+	if debug_display:
+		debug_display.clear_logs()
 
 func _on_run_button_pressed() -> void:
 	if is_executing:
-		show_error("Still executing previous code")
+		if debug_display:
+			debug_display.log_error("Still executing previous code")
 		return
 
-	hide_error()
 	reset()
 	clear_all_highlights()
 	
+	if debug_display:
+		debug_display.clear_logs()
+		debug_display.log_info("Starting code execution...")
+	
 	if run_button:
 		run_button.disabled = true
+	
+	if abort_button:
+		abort_button.disabled = false
 	
 	var full_code = _get_code_from_editor()
 	
 	var validation = CodeExecutor.validate_code(full_code)
 	if not validation.valid:
 		print("code failed: ", validation.error)
-		show_error(validation.error)
+		if debug_display:
+			debug_display.log_error(validation.error)
 		_enable_run_button()
 		return
 	
@@ -50,10 +61,15 @@ func _on_run_button_pressed() -> void:
 
 func _get_code_from_editor() -> String:
 	var full_code = ""
+	line_mapping.clear()
+	
 	for i in range(code_box.get_line_count()):
 		var line = code_box.get_line(i)
 		if not line.strip_edges().begins_with("#") and line.strip_edges() != "":
 			full_code += line + "\n"
+		else:
+			full_code += line + "\n"
+	
 	return full_code
 
 func _execute_user_code(code: String):
@@ -62,24 +78,38 @@ func _execute_user_code(code: String):
 	
 	var result = await _safe_execute(code)
 	
+	if result.truncated and result.has("error_line"):
+		var error_line = result.error_line
+		if error_line < code_box.get_line_count():
+			code_box.set_line_background_color(error_line, Color(0.8, 0.2, 0.2, 0.4))
+			
+			if debug_display:
+				debug_display.log_error("Syntax error at line " + str(error_line + 1))
+				if error_line > 0:
+					debug_display.log_warning("Executing valid code up to line " + str(error_line))
+	
 	if should_abort:
-		show_error("stuck")
+		if debug_display:
+			debug_display.log_warning("Execution aborted by user")
 		return
 	
 	if not result.success:
-		show_error(result.error)
+		if debug_display:
+			debug_display.log_error(result.error)
 		return
 	
 	if result.movements.size() == 0:
-		show_error("no movements")
+		if debug_display:
+			debug_display.log_warning("No movements detected")
 		return
 	
-	show_success()
+	if debug_display:
+		debug_display.log_info("Found " + str(result.movements.size()) + " movements to execute")
 	
 	await execute_movements(result.movements)
 
 func _safe_execute(code: String) -> Dictionary:
-	var result = await CodeExecutor.execute_code(code)
+	var result = CodeExecutor.execute_code(code)
 	await get_tree().process_frame
 	return result
 
@@ -108,7 +138,8 @@ func execute_movements(movements: Array):
 	for i in range(movements.size()):
 		if should_abort:
 			print("aborting exec", i)
-			show_error("stuck")
+			if debug_display:
+				debug_display.log_warning("Execution aborted")
 			break
 			
 		current_movement_index = i
@@ -119,18 +150,21 @@ func execute_movements(movements: Array):
 		
 		if not is_instance_valid(player):
 			should_abort = true
-			show_error("stuck")
+			if debug_display:
+				debug_display.log_error("Player instance is invalid")
 			break
 		
 		if player.is_movement_aborted():
 			should_abort = true
-			show_error("stuck")
+			if debug_display:
+				debug_display.log_error("Movement was aborted")
 			break
 		
 		if line_num >= 0:
 			highlight_line(line_num)
 		
-		print("executing movement ", i + 1, "/", movements.size(), ": ", method, "(", steps, ") at line ", line_num)
+		if debug_display:
+			debug_display.log_executing(i, movements.size(), method, steps, line_num)
 		
 		match method:
 			"move_up":
@@ -148,8 +182,8 @@ func execute_movements(movements: Array):
 		
 		if should_abort or (is_instance_valid(player) and player.is_movement_aborted()):
 			should_abort = true
-			print("aborted")
-			show_error("stuck")
+			if debug_display:
+				debug_display.log_warning("Execution stopped")
 			break
 		
 		if line_num >= 0:
@@ -161,10 +195,11 @@ func execute_movements(movements: Array):
 	print("executed ", current_movement_index + 1, " movements")
 	
 	if not should_abort:
-		show_success()
+		if debug_display:
+			debug_display.log_success("All movements completed successfully!")
 
 func wait_for_movement_complete():
-	var max_wait = STUCK_TIMEOUT + 2.0
+	var max_wait = 10.0
 	var elapsed = 0.0
 	var check_interval = 0.1
 	
@@ -180,22 +215,21 @@ func wait_for_movement_complete():
 		if player.is_movement_aborted():
 			should_abort = true
 			break
-	
-	if elapsed >= max_wait:
-		should_abort = true
-		if is_instance_valid(player):
-			player._abort_movement_forcefully()
 
 func _on_player_collision():
-	if is_executing:
-		should_abort = true
-		is_executing = false
-		show_error("collision detected")
+	if is_executing and debug_display:
+		debug_display.log_warning("Player hit a collision!")
 
 func abort_execution():
-	print("abort exec")
+	print("abort exec by user")
 	should_abort = true
 	is_executing = false
+	
+	if is_instance_valid(player):
+		player.abort_movement()
+	
+	if debug_display:
+		debug_display.log_warning("Execution aborted by user")
 
 func reset():
 	if is_instance_valid(player):
@@ -204,31 +238,11 @@ func reset():
 	should_abort = false
 	current_movement_index = 0
 
-func show_error(error_message: String):
-	print("ERROR: ", error_message)
-	
-	if debug_label:
-		debug_label.text = "❌ ERROR: " + error_message
-		debug_label.visible = true
-		var tween = create_tween()
-		tween.tween_property(debug_label, "modulate:a", 1.0, 0.2).from(0.0)
-
-func hide_error():
-	if debug_label:
-		debug_label.visible = false
-
 func _enable_run_button():
 	if run_button:
 		run_button.disabled = false
-
-func show_success():
-	print("SUCCESS: Code executed successfully")
-	
-	if debug_label:
-		debug_label.text = "✅ SUCCESS: Code executed!"
-		debug_label.visible = true
-		var tween = create_tween()
-		tween.tween_property(debug_label, "modulate:a", 1.0, 0.2).from(0.0)
+	if abort_button:
+		abort_button.disabled = true
 
 func write_code(code_text: String):
 	if code_box.text !=  "":
@@ -242,3 +256,6 @@ func move_caret_to_end():
 	code_box.set_caret_line(texts.size())
 	var last_line = texts[texts.size() - 1]
 	code_box.set_caret_column(last_line.length())
+
+func _on_abort_button_pressed() -> void:
+	abort_execution()

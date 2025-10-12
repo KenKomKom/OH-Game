@@ -3,19 +3,19 @@ extends Node
 var player_methods = ["move_up", "move_down", "move_left", "move_right"]
 var is_executing = false
 
-var thread: Thread = null
-var mutex: Mutex = Mutex.new()
-var is_thread_done = false
-var thread_result = null
-const TIMEOUT_SECONDS = 2.0
+const MAX_LOOP_ITERATIONS = 1000
 
+# ============================================================
+# = MAIN EXECUTION FUNCTION
+# ============================================================
 func execute_code(code: String) -> Dictionary:
 	var result = {
 		"success": false,
 		"movements": [],
 		"error": "",
 		"truncated": false,
-		"valid_code": code
+		"valid_code": code,
+		"error_line": -1
 	}
 	
 	if is_executing:
@@ -26,6 +26,7 @@ func execute_code(code: String) -> Dictionary:
 	var clean_code = truncate_result.code
 	result.truncated = truncate_result.truncated
 	result.valid_code = clean_code
+	result.error_line = truncate_result.error_line
 	
 	if clean_code.strip_edges() == "":
 		result.error = "invalid code"
@@ -35,35 +36,12 @@ func execute_code(code: String) -> Dictionary:
 	if not safety_check.valid:
 		result.error = safety_check.error
 		return result
-		
-	is_thread_done = false
-	thread_result = null
-
-	thread = Thread.new()
-	var thread_error = thread.start(_thread_execute.bind(clean_code))
 	
-	if thread_error != OK:
-		result.error = "invalid code"
-		return result
+	var annotated_code = _highlighter_lines(clean_code)
 	
-	var start_time = Time.get_ticks_msec()
-	var timeout_ms = TIMEOUT_SECONDS * 1000
+	var protected_code = loop_protection(annotated_code)
 	
-	while not is_thread_done:
-		await get_tree().process_frame
-		
-		var elapsed = Time.get_ticks_msec() - start_time
-		if elapsed > timeout_ms:
-			thread = null
-			result.error = "invalid code"
-			return result
-
-	thread.wait_to_finish()
-	thread = null
-	
-	mutex.lock()
-	var exec_result = thread_result
-	mutex.unlock()
+	var exec_result = _execute_sync(protected_code)
 	
 	if exec_result == null:
 		result.error = "invalid code"
@@ -82,80 +60,68 @@ func execute_code(code: String) -> Dictionary:
 	
 	return result
 
-func scan_and_truncate_code(code: String) -> Dictionary:
-	var result = {
-		"code": code,
-		"truncated": false,
-		"error_line": -1
-	}
-	
+# ============================================================
+# = LOOP PROTECTION
+# ============================================================
+func loop_protection(code: String) -> String:
 	var lines = code.split("\n")
+	var result = []
+	var loop_counter_id = 0
 	
-	if is_code_valid(code):
-		return result
-	
-	print("Full code has syntax error, finding error line...")
-	
-	for i in range(lines.size(), 0, -1):
-		var test_lines = []
-		for j in range(i):
-			test_lines.append(lines[j])
+	for i in range(lines.size()):
+		var line = lines[i]
+		var stripped = line.strip_edges()
+		var indent = _get_indent(line)
 		
-		var test_code = "\n".join(test_lines)
-		
-		if test_code.strip_edges() == "":
+		if stripped.begins_with("for "):
+			var counter_var = "__loop_counter_" + str(loop_counter_id)
+			loop_counter_id += 1
+			
+			result.append(indent + "var " + counter_var + " = 0")
+			result.append(line)
+			result.append(indent + "\t" + counter_var + " += 1")
+			result.append(indent + "\tif " + counter_var + " > " + str(MAX_LOOP_ITERATIONS) + ":")
+			result.append(indent + "\t\tbreak")
 			continue
 		
-		if is_code_valid(test_code):
-			result.code = test_code
-			result.truncated = true
-			result.error_line = i
-			print("Syntax error detected at line ", i, ", executing lines 0-", i-1)
-			return result
+		if stripped.begins_with("while "):
+			var counter_var = "__loop_counter_" + str(loop_counter_id)
+			loop_counter_id += 1
 			
-	result.code = ""
-	result.truncated = true
-	result.error_line = 0
+			result.append(indent + "var " + counter_var + " = 0")
+			result.append(line)
+			result.append(indent + "\t" + counter_var + " += 1")
+			result.append(indent + "\tif " + counter_var + " > " + str(MAX_LOOP_ITERATIONS) + ":")
+			result.append(indent + "\t\tbreak")
+			continue
+		
+		result.append(line)
 	
-	return result
+	return "\n".join(result)
 
-func is_code_valid(code: String) -> bool:
-	if code.strip_edges() == "":
-		return false
+# ============================================================
+# = HELPER: GET INDENTATION LEVEL
+# ============================================================
+func _get_indent(line: String) -> String:
+	var indent = ""
+	for c in line:
+		if c == ' ' or c == '\t':
+			indent += c
+		else:
+			break
+	return indent
 
-	var wrapped_test = """
-extends Node
-
-func test_syntax():
-	var player = PlayerProxy.new()
-%s
-
-class PlayerProxy:
-	func move_up(steps: int = 1):
-		pass
-	func move_down(steps: int = 1):
-		pass
-	func move_left(steps: int = 1):
-		pass
-	func move_right(steps: int = 1):
-		pass
-""" % indent_code(code, 1)
-	
-	var script = GDScript.new()
-	script.source_code = wrapped_test
-	var reload_error = script.reload()
-	
-	return reload_error == OK
-
-func _thread_execute(code: String):
+# ============================================================
+# = CORE: EXECUTE USER CODE SAFELY
+# ============================================================
+func _execute_sync(code: String) -> Dictionary:
 	var has_func = code.contains("func ")
-	var annotated_code = _annotate_code_with_lines(code)
 	
 	var script = GDScript.new()
 	var wrapped_code = ""
 
 	if has_func:
-		var indented_code = indent_code(annotated_code, 1)
+		var indented_code = indent_code(code, 1)
 		wrapped_code = """
 extends Node
 
@@ -231,9 +197,9 @@ func execute():
 	
 	return result_data
 """ % indented_code
-	
+
 	else:
-		var indented_code = indent_code(annotated_code, 1)
+		var indented_code = indent_code(code, 1)
 		wrapped_code = """
 extends Node
 
@@ -304,32 +270,95 @@ func execute():
 	var reload_error = script.reload()
 	
 	if reload_error != OK:
-		mutex.lock()
-		thread_result = {"has_error": true, "error": "invalid code"}
-		is_thread_done = true
-		mutex.unlock()
-		return
+		return {"has_error": true, "error": "invalid code"}
 	
 	var instance = Node.new()
 	instance.set_script(script)
 	
 	if not instance.has_method("execute"):
 		instance.free()
-		mutex.lock()
-		thread_result = {"has_error": true, "error": "invalid code"}
-		is_thread_done = true
-		mutex.unlock()
-		return
+		return {"has_error": true, "error": "invalid code"}
 
 	var exec_result = instance.call("execute")
 	instance.free()
 	
-	mutex.lock()
-	thread_result = exec_result
-	is_thread_done = true
-	mutex.unlock()
+	return exec_result
 
-func _annotate_code_with_lines(code: String) -> String:
+# ============================================================
+# = CODE SCANNING & TRUNCATION
+# ============================================================
+func scan_and_truncate_code(code: String) -> Dictionary:
+	var result = {
+		"code": code,
+		"truncated": false,
+		"error_line": -1
+	}
+	
+	var lines = code.split("\n")
+	
+	if is_code_valid(code):
+		return result
+	
+	print("Full code has syntax error, finding error line...")
+	
+	for i in range(lines.size(), 0, -1):
+		var test_lines = []
+		for j in range(i):
+			test_lines.append(lines[j])
+		
+		var test_code = "\n".join(test_lines)
+		
+		if test_code.strip_edges() == "":
+			continue
+		
+		if is_code_valid(test_code):
+			result.code = test_code
+			result.truncated = true
+			result.error_line = i
+			print("invalid code detected at line ", i+1, ", executing lines 0-", i-1)
+			return result
+			
+	result.code = ""
+	result.truncated = true
+	result.error_line = 0
+	
+	return result
+
+# ============================================================
+# = CODE VALIDATION
+# ============================================================
+func is_code_valid(code: String) -> bool:
+	if code.strip_edges() == "":
+		return false
+
+	var wrapped_test = """
+extends Node
+
+func test_syntax():
+	var player = PlayerProxy.new()
+%s
+
+class PlayerProxy:
+	func move_up(steps: int = 1):
+		pass
+	func move_down(steps: int = 1):
+		pass
+	func move_left(steps: int = 1):
+		pass
+	func move_right(steps: int = 1):
+		pass
+""" % indent_code(code, 1)
+	
+	var script = GDScript.new()
+	script.source_code = wrapped_test
+	var reload_error = script.reload()
+	
+	return reload_error == OK
+
+# ============================================================
+# = ANNOTATION: ADD LINE NUMBERS TO MOVE COMMANDS
+# ============================================================
+func _highlighter_lines(code: String) -> String:
 	var lines = code.split("\n")
 	var result = []
 	
@@ -370,6 +399,9 @@ func _annotate_code_with_lines(code: String) -> String:
 	
 	return "\n".join(result)
 
+# ============================================================
+# = UTILITY: INDENT CODE
+# ============================================================
 func indent_code(code: String, tab_count: int = 1) -> String:
 	var lines = code.split("\n")
 	var indented_lines = []
@@ -386,6 +418,9 @@ func indent_code(code: String, tab_count: int = 1) -> String:
 	
 	return "\n".join(indented_lines)
 
+# ============================================================
+# = VALIDATION: BLOCK UNSAFE CODE
+# ============================================================
 func validate_code(code: String) -> Dictionary:
 	var validation = {
 		"valid": true,
