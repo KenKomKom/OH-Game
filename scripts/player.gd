@@ -5,6 +5,9 @@ extends CharacterBody2D
 @export var code_editor : Node2D
 @export var mark_scene : PackedScene
 
+@onready var area_2d: Area2D = $Area2D
+@onready var raycast: RayCast2D = $RayCast2D
+
 const STEP = 48
 enum DIRECTION {LEFT, RIGHT, UP, DOWN}
 
@@ -14,6 +17,7 @@ var is_moving = false
 var target_pos = Vector2.ZERO
 var movement_aborted = false
 var is_aborting = false
+var in_dialog := false
 
 func _ready() -> void:
 	reset_pos = global_position
@@ -65,6 +69,17 @@ func _process(delta: float) -> void:
 				sprite.play("idle_down")
 
 func _physics_process(delta: float) -> void:
+	match direction:
+		DIRECTION.UP:
+			raycast.target_position = Vector2(0, -STEP / 3) #TODO ini bagi 3 karna scale 3, karna temp asset char 16px
+		DIRECTION.DOWN:
+			raycast.target_position = Vector2(0, STEP / 3)
+		DIRECTION.LEFT:
+			raycast.target_position = Vector2(-STEP / 3, 0 / 3)
+		DIRECTION.RIGHT:
+			raycast.target_position = Vector2(STEP / 3, 0 / 3)
+
+	raycast.force_raycast_update()
 	if is_moving and not movement_aborted:
 		var move_dir = (target_pos - global_position).normalized()
 		velocity = move_dir * STEP * 3
@@ -104,6 +119,7 @@ func _play_idle_animation():
 			sprite.play("idle_down")
 
 func reset():
+	global_position = reset_pos
 	clear_marks()
 	is_moving = false
 	movement_aborted = false
@@ -114,7 +130,7 @@ func reset():
 	
 func create_mark(target_pos):
 	var mark = mark_scene.instantiate()
-	mark.global_position = target_pos + Vector2(0, 20)
+	mark.global_position = target_pos
 	get_parent().find_child("Marks").add_child(mark)
 
 func clear_marks():
@@ -124,3 +140,34 @@ func clear_marks():
 
 func is_movement_aborted() -> bool:
 	return movement_aborted
+
+func check_ahead() -> String:
+	if raycast.is_colliding():
+		var collider = raycast.get_collider()
+		if collider.is_in_group("puddles"):
+			return "puddle"
+	return "clear"
+	
+func is_puddle_ahead() -> bool:
+	return check_ahead() == "puddle"
+
+func check_overlapping_areas():
+	var areas = area_2d.get_overlapping_areas()
+	for area in areas:
+		if area.is_in_group("puddles"):
+			TransitionManager.trigger_puddle_transition(self)
+			print("stepped in puddle")
+			break
+			
+	
+func interact():
+	if raycast.is_colliding():
+		var collider = raycast.get_collider()
+		if collider is Interactable:
+			print("a")
+			collider.interact()
+			in_dialog = true
+			await Dialogic.timeline_ended
+			in_dialog = false
+		else:
+			print("Tidak ada yang bisa diajak interaksi di depan.")

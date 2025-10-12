@@ -54,11 +54,11 @@ func log_warning(message: String):
 	_add_log("[color=#E29D39] WARNING:[/color] " + message)
 
 func log_executing(movement_index: int, total: int, method: String, steps: int, line: int):
-	var msg = "Executing [%d/%d]: %s(%d) at line %d" % [movement_index + 1, total, method, steps, line]
+	var msg = "Executing [%d/%d]: %s(%d) at line %d" % [movement_index + 1, total, method, steps, line+1]
 	_add_log("[color=#AE81FF][/color] " + msg)
 
-func log_aborted(movement_index: int):
-	_add_log("[color=#F92672] ABORTED:[/color] movement stopped")
+func log_collision():
+	_add_log("[color=#F92672] COLLISION:[/color] collision detected, player stuck")
 
 func clear_logs():
 	if log_label:

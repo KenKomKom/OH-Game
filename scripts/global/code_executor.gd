@@ -8,7 +8,7 @@ const MAX_LOOP_ITERATIONS = 1000
 # ============================================================
 # = MAIN EXECUTION FUNCTION
 # ============================================================
-func execute_code(code: String) -> Dictionary:
+func execute_code(code: String, world_state: Dictionary = {}) -> Dictionary:
 	var result = {
 		"success": false,
 		"movements": [],
@@ -41,7 +41,7 @@ func execute_code(code: String) -> Dictionary:
 	
 	var protected_code = loop_protection(annotated_code)
 	
-	var exec_result = _execute_sync(protected_code)
+	var exec_result = _execute_sync(protected_code, world_state)
 	
 	if exec_result == null:
 		result.error = "invalid code"
@@ -112,9 +112,9 @@ func _get_indent(line: String) -> String:
 	return indent
 
 # ============================================================
-# = CORE: EXECUTE USER CODE SAFELY
+# = CORE: EXECUTE USER CODE
 # ============================================================
-func _execute_sync(code: String) -> Dictionary:
+func _execute_sync(code: String, world_state: Dictionary = {}) -> Dictionary:
 	var has_func = code.contains("func ")
 	
 	var script = GDScript.new()
@@ -131,6 +131,7 @@ class PlayerProxy:
 	var error_message = ""
 	var iteration_count = 0
 	var max_iterations = 10000
+	var world_state = {}
 	
 	func move_up(steps: int = 1, _line: int = -1):
 		_check_iterations()
@@ -156,6 +157,9 @@ class PlayerProxy:
 			return
 		movements.append({"method": "move_right", "steps": steps, "line": _line})
 	
+	func interact():
+		movements.append({"method": "interact"})
+	
 	func _check_iterations():
 		iteration_count += 1
 		if iteration_count > max_iterations:
@@ -165,13 +169,16 @@ class PlayerProxy:
 	func _validate_steps(steps: int, method_name: String) -> bool:
 		if typeof(steps) != TYPE_INT:
 			has_error = true
-			error_message = "Invalid code"
+			error_message = "Invalid code: steps must be an integer"
 			return false
-		if steps < 0:
+		if steps < 1 or steps > 10:
 			has_error = true
-			error_message = "Invalid code"
+			error_message = "Invalid parameter: " + method_name + " only accepts steps between 1-10"
 			return false
 		return true
+	
+	func is_puddle_ahead() -> bool:
+		return world_state.get("is_puddle_ahead", false)
 
 class UserCode:
 	var player
@@ -183,6 +190,7 @@ class UserCode:
 
 func execute():
 	var player_proxy = PlayerProxy.new()
+	player_proxy.world_state = %s 
 	var user_code = UserCode.new(player_proxy)
 	var result_data = {"movements": [], "error": "", "has_error": false}
 	
@@ -196,7 +204,8 @@ func execute():
 		result_data.movements = player_proxy.movements
 	
 	return result_data
-""" % indented_code
+""" 
+		wrapped_code = wrapped_code % [indented_code, str(world_state)]
 
 	else:
 		var indented_code = indent_code(code, 1)
@@ -209,7 +218,8 @@ class PlayerProxy:
 	var error_message = ""
 	var iteration_count = 0
 	var max_iterations = 10000
-	
+	var world_state = {}
+
 	func move_up(steps: int = 1, _line: int = -1):
 		_check_iterations()
 		if not _validate_steps(steps, "move_up"):
@@ -234,6 +244,9 @@ class PlayerProxy:
 			return
 		movements.append({"method": "move_right", "steps": steps, "line": _line})
 	
+	func interact():
+		movements.append({"method": "interact"})
+	
 	func _check_iterations():
 		iteration_count += 1
 		if iteration_count > max_iterations:
@@ -243,16 +256,20 @@ class PlayerProxy:
 	func _validate_steps(steps: int, method_name: String) -> bool:
 		if typeof(steps) != TYPE_INT:
 			has_error = true
-			error_message = "Invalid code"
+			error_message = "Invalid code: steps must be an integer"
 			return false
-		if steps < 0:
+		if steps < 1 or steps > 10:
 			has_error = true
-			error_message = "Invalid code"
+			error_message = "Invalid parameter: " + method_name + " only accepts steps between 1-10"
 			return false
 		return true
+	
+	func is_puddle_ahead() -> bool:
+		return world_state.get("is_puddle_ahead", false)
 
 func execute():
 	var player = PlayerProxy.new()
+	player.world_state = %s
 	var result_data = {"movements": [], "error": "", "has_error": false}
 	
 %s
@@ -264,7 +281,8 @@ func execute():
 		result_data.movements = player.movements
 	
 	return result_data
-""" % indented_code
+""" 
+		wrapped_code = wrapped_code % [str(world_state), indented_code]
 	
 	script.source_code = wrapped_code
 	var reload_error = script.reload()
@@ -298,8 +316,6 @@ func scan_and_truncate_code(code: String) -> Dictionary:
 	
 	if is_code_valid(code):
 		return result
-	
-	print("Full code has syntax error, finding error line...")
 	
 	for i in range(lines.size(), 0, -1):
 		var test_lines = []
@@ -347,6 +363,10 @@ class PlayerProxy:
 		pass
 	func move_right(steps: int = 1):
 		pass
+	func interact():
+		pass
+	func is_puddle_ahead() -> bool:
+		return false
 """ % indent_code(code, 1)
 	
 	var script = GDScript.new()
@@ -419,7 +439,7 @@ func indent_code(code: String, tab_count: int = 1) -> String:
 	return "\n".join(indented_lines)
 
 # ============================================================
-# = VALIDATION: BLOCK UNSAFE CODE
+# = VALIDATION: BLOCK UNSAFE CODE (SANDBOXING)
 # ============================================================
 func validate_code(code: String) -> Dictionary:
 	var validation = {

@@ -105,8 +105,7 @@ func get_required_indentation(current_code: String):
 			break 
 	
 	var trimmed_line = last_line.strip_edges()
-	if trimmed_line.ends_with(":"):
+	if trimmed_line.ends_with(":") and not code_text == "else:":
 		return base_indent + "\t" 
-	
 	return base_indent
 	
