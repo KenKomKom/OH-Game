@@ -1,17 +1,23 @@
-[gd_scene load_steps=3 format=3 uid="uid://3bjtrfkli16r"]
+[gd_scene load_steps=5 format=3 uid="uid://ed08uc6sr8rc"]
 
 [ext_resource type="PackedScene" uid="uid://k00yxy533m0m" path="res://scenes/code_editor.tscn" id="1_cfjva"]
 [ext_resource type="PackedScene" uid="uid://bywnjkjonysu8" path="res://scenes/player.tscn" id="2_2lb6k"]
+[ext_resource type="PackedScene" uid="uid://ceqgk1e8msqjp" path="res://scenes/puddle.tscn" id="4_xbhhu"]
+[ext_resource type="PackedScene" uid="uid://r8rbgx67ul2t" path="res://scenes/sekretaris.tscn" id="5_u8rbc"]
 
-[node name="Level_1" type="Node2D"]
-
-[node name="Player" parent="." node_paths=PackedStringArray("code_editor") instance=ExtResource("2_2lb6k")]
-code_editor = NodePath("../CodeEditor")
-
-[node name="Camera2D" type="Camera2D" parent="."]
-position = Vector2(0, 1)
-
-[node name="CodeEditor" parent="." instance=ExtResource("1_cfjva")]
-position = Vector2(398, -33)
+[node name="Level1" type="Node2D"]
 
 [node name="Marks" type="Node2D" parent="."]
+
+[node name="CodeEditor" parent="." instance=ExtResource("1_cfjva")]
+position = Vector2(655, 33)
+
+[node name="Sekretaris" parent="." instance=ExtResource("5_u8rbc")]
+position = Vector2(145, -24)
+
+[node name="Camera2D" type="Camera2D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("2_2lb6k")]
+
+[node name="Puddle" parent="." instance=ExtResource("4_xbhhu")]
+position = Vector2(144, 144)
