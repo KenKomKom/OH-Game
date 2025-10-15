@@ -23,18 +23,12 @@ GlobalVar="*res://scripts/global/global_var.gd"
 CodeExecutor="*res://scripts/global/code_executor.gd"
 TransitionManager="*res://scenes/transition_manager.tscn"
 Dialogic="*res://addons/dialogic/Core/DialogicGameHandler.gd"
+GameManager="*res://scenes/game_manager.tscn"
 
 [dialogic]
 
-directories/dch_directory={
-"Ibu Kantin": "res://characters/Ibu Kantin.dch",
-"Player": "res://characters/Player.dch",
-"Sekretaris": "res://characters/Sekretaris.dch"
-}
-directories/dtl_directory={
-"ktm_timeline": "res://timelines/ktm_timeline.dtl",
-"sekre_dialog": "res://timelines/sekre_dialog.dtl"
-}
+directories/dch_directory={}
+directories/dtl_directory={}
 layout/style_directory={}
 glossary/default_case_sensitive=true
 variables={

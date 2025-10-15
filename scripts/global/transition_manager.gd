@@ -88,4 +88,7 @@ func trigger_puddle_transition(player: Node2D):
 			player.reset()
 		_update_player_position(player)
 	)
-	
+
+func to_level_win_screen(num_of_star):
+	#TODO
+	pass

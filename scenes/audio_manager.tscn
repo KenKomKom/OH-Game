@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3 uid="uid://664l0va25ov2"]
+
+[ext_resource type="Script" uid="uid://lp04bixx0k4a" path="res://scripts/global/audio_manager.gd" id="1_8qd8g"]
+[ext_resource type="AudioStream" uid="uid://obnn0pjiiqww" path="res://assets/audio/footsteps.wav" id="2_liach"]
+
+[node name="AudioManager" type="Node"]
+script = ExtResource("1_8qd8g")
+
+[node name="dedicated_walk" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("2_liach")
+
+[node name="dedicated_background" type="AudioStreamPlayer2D" parent="."]
+
+[node name="Node" type="Node" parent="."]
+
+[node name="audio1" type="AudioStreamPlayer2D" parent="Node"]
+
+[node name="audio2" type="AudioStreamPlayer2D" parent="Node"]
