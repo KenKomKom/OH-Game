@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="OH"
-run/main_scene="uid://ed08uc6sr8rc"
+run/main_scene="uid://3bjtrfkli16r"
 config/features=PackedStringArray("4.5", "Forward Plus")
 config/icon="res://icon.svg"
 
@@ -102,3 +102,4 @@ dialogic_default_action={
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+AudioManager="*res://scenes/audio_manager.tscn"
