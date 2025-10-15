@@ -30,6 +30,10 @@ func play_walk_audio(enable_shift := true):
 
 # Use this to play background audios
 func play_background_audio(path_to_file: String, decible := 0.0):
+	if _dedicated_walk_audio_player.playing:
+		var tween := create_tween()
+		tween.tween_property(_dedicated_background_audio_player, "volume_db", 0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await tween.finished
 	var audio_resource := load(path_to_file)
 	_dedicated_walk_audio_player.volume_db = decible
 	_dedicated_background_audio_player.stream = audio_resource

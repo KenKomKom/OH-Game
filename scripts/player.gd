@@ -19,41 +19,6 @@ var movement_aborted = false
 var is_aborting = false
 var in_dialog := false
 
-
-func set_movement(command: String):
-	is_moving = true
-	velocity = Vector2.ZERO
-	var steps = 1
-	
-	var directions = {
-		"up": {"offset": 15, "vec": Vector2(0, -1), "anim": "move_up"},
-		"left": {"offset": 17, "vec": Vector2(-1, 0), "anim": "move_left"},
-		"right": {"offset": 18, "vec": Vector2(1, 0), "anim": "move_right"},
-		"down": {"offset": 17, "vec": Vector2(0, 1), "anim": "move_down"},
-	}
-	
-	for dir in directions.keys():
-		if command.contains(dir):
-			var start = directions[dir]["offset"]
-			var step_str = command.substr(start, command.length() - (start + 1))
-			if step_str != "":
-				steps = int(step_str)
-			
-			match dir:
-				"up": direction = DIRECTION.UP
-				"left": direction = DIRECTION.LEFT
-				"right": direction = DIRECTION.RIGHT
-				"down": direction = DIRECTION.DOWN
-			
-			var dir_vec: Vector2 = directions[dir]["vec"]
-			velocity = dir_vec * STEP * steps
-			sprite.play(directions[dir]["anim"])
-			AudioManager.play_walk_audio()
-			break
-	
-	target_pos = global_position + velocity
-	create_mark(target_pos)
-
 func _ready() -> void:
 	reset_pos = global_position
 
